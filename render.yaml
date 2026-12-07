@@ -4,7 +4,8 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4
+    startCommand: gunicorn app:app
+    healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
@@ -21,7 +22,9 @@ services:
       - key: DB_PASSWORD
         sync: false
       - key: DB_NAME
-        value: hostel_management
+        sync: false
+      - key: DB_SSL_CA
+        sync: false
       - key: ADMIN_USERNAME
         value: warden
       - key: ADMIN_PASSWORD

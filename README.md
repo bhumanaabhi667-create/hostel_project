@@ -65,14 +65,20 @@ Open `http://127.0.0.1:5000/admin/login` (or `http://127.0.0.1:3000` if `PORT=30
 
 ## Deploying to Render
 
-1. **Provision a Managed MySQL Database** (e.g., Aiven for MySQL, Railway MySQL, PlanetScale, or Clever Cloud) and run `schema.sql` against it.
+1. **Provision a Cloud-Hosted MySQL Database** (for example Aiven for MySQL, Railway MySQL, Clever Cloud, or AWS RDS) and import `schema.sql` (or let the app initialize missing tables automatically on first connection).
 2. **Push this repository to GitHub / GitLab**.
 3. **Create a Web Service on Render** (or use **New -> Blueprint** with `render.yaml`):
    - **Runtime**: Python 3
    - **Build Command**: `pip install -r requirements.txt`
-   - **Start Command**: `gunicorn app:app --bind 0.0.0.0:$PORT --workers 2 --threads 4`
-4. **Set Environment Variables in Render Dashboard**:
-   - `SECRET_KEY` (auto-generated or strong random string)
-   - `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` (`hostel_management`)
-   - Optional: `DB_SSL_CA` if your hosted MySQL provider requires TLS CA verification, and `ADMIN_USERNAME` / `ADMIN_PASSWORD`.
-5. Deploy! Render automatically binds `$PORT` and serves the Flask app over HTTPS.
+   - **Start Command**: `gunicorn app:app` (`gunicorn.conf.py` automatically binds `0.0.0.0:$PORT`)
+4. **Configure Environment Variables in Render Dashboard**:
+   - `DB_HOST`: Cloud MySQL hostname (required; no `localhost` fallback)
+   - `DB_PORT`: Cloud MySQL port (usually `3306`, or custom port such as `25060` / `14321`)
+   - `DB_USER`: Cloud MySQL username
+   - `DB_PASSWORD`: Cloud MySQL password
+   - `DB_NAME`: Database/schema name (e.g. `hostel_management` or `defaultdb`)
+   - `SECRET_KEY`: Strong random Flask session key
+   - `FLASK_ENV`: `production`
+   - Optional: `DB_SSL_CA` (certificate path or pasted PEM contents if your provider requires TLS CA verification), `ADMIN_USERNAME`, `ADMIN_PASSWORD`.
+5. Deploy! If any database environment variable is missing or the database is unreachable, the app serves a safe status page (`503`) instead of crashing with an unhandled `500`.
+

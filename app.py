@@ -1,7 +1,9 @@
 import os
+import tempfile
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from functools import wraps
+from urllib.parse import unquote, urlparse
 
 import mysql.connector
 from dotenv import load_dotenv
@@ -16,15 +18,17 @@ from flask import (
     session,
     url_for,
 )
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 load_dotenv()
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(32).hex()
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = os.environ.get("SESSION_COOKIE_SAMESITE", "Lax")
-if os.environ.get("FLASK_ENV") == "production":
+if os.environ.get("FLASK_ENV") == "production" or os.environ.get("RENDER") == "true":
     app.config["SESSION_COOKIE_SECURE"] = True
 
 DEFAULT_SETTINGS = {
@@ -40,33 +44,233 @@ DEFAULT_SETTINGS = {
     "student_show_fee_ledger": "1",
 }
 
+_schema_verified = False
+
+
+class DatabaseConfigurationError(RuntimeError):
+    def __init__(self, message, missing_vars=None):
+        super().__init__(message)
+        self.missing_vars = missing_vars or []
+
+
+def _resolve_ssl_ca_path(ssl_ca_raw):
+    if not ssl_ca_raw:
+        return None
+    if ssl_ca_raw.startswith("-----BEGIN"):
+        ca_file = os.path.join(tempfile.gettempdir(), "hostel_mysql_ca.pem")
+        normalized_pem = ssl_ca_raw.replace("\\n", "\n").strip() + "\n"
+        with open(ca_file, "w", encoding="utf-8") as fh:
+            fh.write(normalized_pem)
+        return ca_file
+    return ssl_ca_raw
+
 
 def get_db_config():
+    host = os.environ.get("DB_HOST", "").strip()
+    port_raw = os.environ.get("DB_PORT", "3306").strip() or "3306"
+    user = os.environ.get("DB_USER", "").strip()
+    password = os.environ.get("DB_PASSWORD", "")
+    database = os.environ.get("DB_NAME", "").strip()
+
+    # Optional fallback if a cloud provider exposes a mysql:// connection URL instead of split vars
+    db_url = (os.environ.get("MYSQL_URL") or os.environ.get("DATABASE_URL") or "").strip()
+    if not host and db_url.startswith("mysql"):
+        parsed = urlparse(db_url)
+        host = parsed.hostname or ""
+        if parsed.port:
+            port_raw = str(parsed.port)
+        user = user or unquote(parsed.username or "")
+        password = password or unquote(parsed.password or "")
+        database = database or parsed.path.lstrip("/")
+
+    try:
+        port = int(port_raw)
+    except ValueError as exc:
+        raise DatabaseConfigurationError(
+            "DB_PORT must be a valid integer port number (for example 3306).",
+            missing_vars=["DB_PORT"],
+        ) from exc
+
     cfg = {
-        "host": os.environ.get("DB_HOST", "localhost"),
-        "port": int(os.environ.get("DB_PORT", "3306")),
-        "user": os.environ.get("DB_USER", "root"),
-        "password": os.environ.get("DB_PASSWORD", ""),
-        "database": os.environ.get("DB_NAME", "hostel_management"),
+        "host": host,
+        "port": port,
+        "user": user,
+        "password": password,
+        "database": database,
         "autocommit": False,
+        "connection_timeout": int(os.environ.get("DB_CONNECT_TIMEOUT", "10")),
+        "charset": "utf8mb4",
+        "use_unicode": True,
     }
-    ssl_ca = os.environ.get("DB_SSL_CA", "").strip()
-    if ssl_ca:
-        cfg["ssl_ca"] = ssl_ca
+
+    ssl_disabled = os.environ.get("DB_SSL_DISABLED", "").strip().lower() in ("1", "true", "yes")
+    if ssl_disabled:
+        cfg["ssl_disabled"] = True
+    else:
+        ssl_ca = _resolve_ssl_ca_path(os.environ.get("DB_SSL_CA", "").strip())
+        if ssl_ca:
+            cfg["ssl_ca"] = ssl_ca
+            cfg["ssl_verify_cert"] = True
+
     return cfg
 
 
+def ensure_schema_initialized(conn):
+    global _schema_verified
+    if _schema_verified:
+        return
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT 1 FROM students LIMIT 1")
+        cur.fetchall()
+        cur.execute("SELECT 1 FROM admins LIMIT 1")
+        cur.fetchall()
+        _schema_verified = True
+    except mysql.connector.Error as err:
+        if getattr(err, "errno", None) != 1146:
+            raise
+        statements = [
+            """
+            CREATE TABLE IF NOT EXISTS hostels (
+              hostel_id INT AUTO_INCREMENT PRIMARY KEY,
+              hostel_name VARCHAR(120) NOT NULL UNIQUE,
+              gender_type ENUM('Boys', 'Girls') NOT NULL
+            ) ENGINE=InnoDB
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS rooms (
+              room_id INT AUTO_INCREMENT PRIMARY KEY,
+              hostel_id INT NOT NULL,
+              room_number VARCHAR(20) NOT NULL,
+              floor INT NOT NULL,
+              capacity INT NOT NULL,
+              monthly_rent DECIMAL(10, 2) NOT NULL,
+              CONSTRAINT fk_rooms_hostel FOREIGN KEY (hostel_id) REFERENCES hostels(hostel_id) ON DELETE CASCADE,
+              CONSTRAINT uq_hostel_room UNIQUE (hostel_id, room_number)
+            ) ENGINE=InnoDB
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS students (
+              student_id INT AUTO_INCREMENT PRIMARY KEY,
+              roll_number VARCHAR(40) NOT NULL UNIQUE,
+              name VARCHAR(120) NOT NULL,
+              gender ENUM('Male', 'Female') NOT NULL,
+              department VARCHAR(100) NOT NULL,
+              email VARCHAR(150) NOT NULL UNIQUE,
+              phone VARCHAR(30) NOT NULL DEFAULT '',
+              year_of_study VARCHAR(30) NOT NULL DEFAULT '1st Year',
+              guardian_name VARCHAR(120) NOT NULL DEFAULT '',
+              emergency_contact VARCHAR(30) NOT NULL,
+              home_address VARCHAR(255) NOT NULL DEFAULT '',
+              password_hash VARCHAR(255) NULL,
+              login_enabled TINYINT(1) NOT NULL DEFAULT 1,
+              must_change_password TINYINT(1) NOT NULL DEFAULT 0,
+              last_login DATETIME NULL
+            ) ENGINE=InnoDB
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS allocations (
+              allocation_id INT AUTO_INCREMENT PRIMARY KEY,
+              student_id INT NOT NULL,
+              room_id INT NOT NULL,
+              start_date DATE NOT NULL,
+              end_date DATE NULL,
+              CONSTRAINT fk_allocations_student FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE,
+              CONSTRAINT fk_allocations_room FOREIGN KEY (room_id) REFERENCES rooms(room_id) ON DELETE CASCADE
+            ) ENGINE=InnoDB
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS fees (
+              fee_id INT AUTO_INCREMENT PRIMARY KEY,
+              student_id INT NOT NULL,
+              payment_date DATE NULL,
+              amount DECIMAL(10, 2) NOT NULL,
+              fee_period VARCHAR(60) NOT NULL,
+              status ENUM('Paid', 'Due') NOT NULL DEFAULT 'Due',
+              CONSTRAINT fk_fees_student FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE
+            ) ENGINE=InnoDB
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS complaints (
+              complaint_id INT AUTO_INCREMENT PRIMARY KEY,
+              student_id INT NOT NULL,
+              category ENUM('Electrical', 'Plumbing', 'Wi-Fi') NOT NULL,
+              description TEXT NOT NULL,
+              date_lodged DATE NOT NULL,
+              status ENUM('Open', 'Resolved') NOT NULL DEFAULT 'Open',
+              CONSTRAINT fk_complaints_student FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE
+            ) ENGINE=InnoDB
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS app_settings (
+              setting_key VARCHAR(80) PRIMARY KEY,
+              setting_value VARCHAR(500) NOT NULL
+            ) ENGINE=InnoDB
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS admins (
+              admin_id INT AUTO_INCREMENT PRIMARY KEY,
+              username VARCHAR(80) NOT NULL UNIQUE,
+              full_name VARCHAR(120) NOT NULL DEFAULT 'Chief Hostel Warden',
+              password_hash VARCHAR(255) NOT NULL,
+              created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB
+            """,
+        ]
+        for stmt in statements:
+            cur.execute(stmt)
+        for k, v in DEFAULT_SETTINGS.items():
+            cur.execute(
+                "INSERT IGNORE INTO app_settings (setting_key, setting_value) VALUES (%s, %s)",
+                (k, v),
+            )
+        conn.commit()
+        _schema_verified = True
+    finally:
+        cur.close()
+
+
 def get_db_connection():
-    if "db_conn" not in g or not g.db_conn.is_connected():
-        g.db_conn = mysql.connector.connect(**get_db_config())
-    return g.db_conn
+    conn = g.get("db_conn")
+    if conn is not None:
+        try:
+            if conn.is_connected():
+                conn.ping(reconnect=True, attempts=1, delay=0)
+                return conn
+        except mysql.connector.Error:
+            g.pop("db_conn", None)
+
+    cfg = get_db_config()
+    missing = [
+        env_name
+        for env_name, cfg_key in (
+            ("DB_HOST", "host"),
+            ("DB_USER", "user"),
+            ("DB_NAME", "database"),
+        )
+        if not cfg.get(cfg_key)
+    ]
+    if missing:
+        raise DatabaseConfigurationError(
+            f"Cloud MySQL environment variables are not fully configured ({', '.join(missing)} missing).",
+            missing_vars=missing,
+        )
+
+    conn = mysql.connector.connect(**cfg)
+    ensure_schema_initialized(conn)
+    g.db_conn = conn
+    return conn
 
 
 @app.teardown_appcontext
 def close_db_connection(exception=None):
     conn = g.pop("db_conn", None)
-    if conn is not None and conn.is_connected():
-        conn.close()
+    if conn is not None:
+        try:
+            if conn.is_connected():
+                conn.close()
+        except Exception:
+            pass
 
 
 def fetch_settings():
@@ -169,17 +373,100 @@ def student_required(view):
     return wrapped
 
 
+def _build_safe_db_summary():
+    try:
+        cfg = get_db_config()
+    except DatabaseConfigurationError:
+        cfg = {
+            "host": os.environ.get("DB_HOST", "").strip(),
+            "port": os.environ.get("DB_PORT", "3306").strip() or "3306",
+            "database": os.environ.get("DB_NAME", "").strip(),
+            "user": os.environ.get("DB_USER", "").strip(),
+        }
+    return {
+        "host": cfg.get("host") or "Not set",
+        "port": cfg.get("port") or 3306,
+        "database": cfg.get("database") or "Not set",
+        "user": cfg.get("user") or "Not set",
+    }
+
+
+def _render_db_error(title, message, missing_vars=None, status_code=503):
+    return (
+        render_template(
+            "db_error.html",
+            error_title=title,
+            error_message=message,
+            missing_vars=missing_vars or [],
+            db_summary=_build_safe_db_summary(),
+        ),
+        status_code,
+    )
+
+
+@app.errorhandler(DatabaseConfigurationError)
+def handle_db_config_error(exc):
+    app.logger.warning("Database configuration incomplete: %s", exc)
+    return _render_db_error(
+        title="Cloud MySQL Configuration Required",
+        message=str(exc),
+        missing_vars=getattr(exc, "missing_vars", []),
+        status_code=503,
+    )
+
+
+@app.errorhandler(mysql.connector.Error)
+def handle_mysql_error(exc):
+    conn = g.pop("db_conn", None)
+    if conn is not None:
+        try:
+            conn.rollback()
+            conn.close()
+        except Exception:
+            pass
+    app.logger.exception("MySQL database error occurred")
+    errno = getattr(exc, "errno", None)
+    if errno in (1045, 1044):
+        friendly = "Authentication to the cloud MySQL server was rejected. Verify DB_USER, DB_PASSWORD, and DB_NAME in Render."
+    elif errno == 1049:
+        friendly = "The configured DB_NAME database does not exist on the MySQL server. Verify DB_NAME or create the database first."
+    else:
+        friendly = (
+            "Unable to connect to the cloud MySQL database right now. Confirm DB_HOST, DB_PORT, "
+            "cloud firewall/IP allowlist rules, and TLS settings (DB_SSL_CA if required)."
+        )
+    return _render_db_error(
+        title="Database Connection Unavailable",
+        message=friendly,
+        status_code=503,
+    )
+
+
+@app.errorhandler(500)
+def handle_internal_error(exc):
+    app.logger.exception("Unhandled application error: %s", exc)
+    return _render_db_error(
+        title="Service Temporarily Unavailable",
+        message="An unexpected server error occurred while processing your request. Please retry shortly.",
+        status_code=500,
+    )
+
+
 @app.route("/health")
 def health():
     try:
         conn = get_db_connection()
         cur = conn.cursor()
         cur.execute("SELECT 1")
-        cur.fetchone()
+        cur.fetchall()
         cur.close()
         return jsonify({"status": "ok", "database": "connected"})
-    except Exception as exc:
-        return jsonify({"status": "error", "detail": str(exc)}), 500
+    except DatabaseConfigurationError as exc:
+        return jsonify({"status": "unconfigured", "database": "missing_env", "message": str(exc)}), 503
+    except mysql.connector.Error:
+        return jsonify({"status": "unavailable", "database": "connection_error"}), 503
+    except Exception:
+        return jsonify({"status": "error", "database": "unknown_error"}), 503
 
 
 # ---------------------------------------------------------------------------

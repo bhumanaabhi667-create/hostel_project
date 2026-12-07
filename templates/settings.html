@@ -72,10 +72,10 @@
       <div class="table-wrap">
         <table>
           <tbody>
-            <tr><th>Database Host</th><td class="mono">{{ db_config.host }}</td></tr>
-            <tr><th>Database Port</th><td class="mono">{{ db_config.port }}</td></tr>
-            <tr><th>Database Name</th><td class="mono">{{ db_config.database }}</td></tr>
-            <tr><th>Configured User</th><td class="mono">{{ db_config.user }}</td></tr>
+            <tr><th>Database Host</th><td class="mono">{{ db_config.host or 'Not set' }}</td></tr>
+            <tr><th>Database Port</th><td class="mono">{{ db_config.port or '3306' }}</td></tr>
+            <tr><th>Database Name</th><td class="mono">{{ db_config.database or 'Not set' }}</td></tr>
+            <tr><th>Configured User</th><td class="mono">{{ db_config.user or 'Not set' }}</td></tr>
           </tbody>
         </table>
       </div>

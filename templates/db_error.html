@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}{{ error_title }} · {{ app_settings.system_name }}{% endblock %}
+
+{% block body %}
+<div class="auth-shell">
+  <header class="auth-topbar">
+    <a href="{{ url_for('student_login') }}" class="auth-brand">{{ app_settings.system_name }}</a>
+    <nav class="auth-nav" aria-label="Portal Switcher">
+      <a href="{{ url_for('student_login') }}">Student Login</a>
+      <a href="{{ url_for('admin_login') }}">Admin Login</a>
+    </nav>
+    <div>
+      <a href="{{ current_path or '/' }}" class="btn btn-secondary btn-sm">Retry</a>
+    </div>
+  </header>
+
+  <main class="auth-main">
+    <section class="auth-intro">
+      <h1>{{ error_title }}</h1>
+      <p>{{ error_message }}</p>
+      <ul class="auth-checklist">
+        <li><span class="check-mark">1</span><span>Configure <strong>DB_HOST</strong>, <strong>DB_PORT</strong>, <strong>DB_USER</strong>, <strong>DB_PASSWORD</strong>, and <strong>DB_NAME</strong> in Render</span></li>
+        <li><span class="check-mark">2</span><span>Ensure your cloud MySQL instance allows incoming connections from Render</span></li>
+        <li><span class="check-mark">3</span><span>Set <strong>DB_SSL_CA</strong> if your MySQL provider requires TLS CA verification</span></li>
+      </ul>
+    </section>
+
+    <section class="panel" aria-labelledby="db-status-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="db-status-heading">Connection Status</h2>
+          <p class="panel-subtitle">No sensitive credentials are displayed</p>
+        </div>
+        <span class="status-label status-bad">Unavailable</span>
+      </div>
+
+      {% if missing_vars %}
+        <div class="flash flash-error" style="margin-bottom:16px;">
+          <span>Missing environment variables: <strong>{{ missing_vars | join(', ') }}</strong></span>
+        </div>
+      {% endif %}
+
+      <div class="table-wrap" style="margin-bottom:18px;">
+        <table>
+          <tbody>
+            <tr><th>DB_HOST</th><td class="mono">{{ db_summary.host }}</td></tr>
+            <tr><th>DB_PORT</th><td class="mono">{{ db_summary.port }}</td></tr>
+            <tr><th>DB_NAME</th><td class="mono">{{ db_summary.database }}</td></tr>
+            <tr><th>DB_USER</th><td class="mono">{{ db_summary.user }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="{{ current_path or '/' }}" class="btn btn-primary">Retry Connection</a>
+        <a href="/health" class="btn btn-secondary">Health Endpoint</a>
+      </div>
+    </section>
+  </main>
+</div>
+{% endblock %}
