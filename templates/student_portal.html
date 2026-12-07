@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block title %}Student Portal · {{ app_settings.system_name }}{% endblock %}
+{% block page_title %}My Residence Portal{% endblock %}
+
+{% block topbar_actions %}
+  <span class="topbar-meta mono">{{ student.roll_number }}</span>
+{% endblock %}
+
+{% block content %}
+<section class="kpi-grid" aria-label="Student Summary">
+  <div class="kpi-card">
+    <div class="kpi-label">Resident</div>
+    <div class="kpi-value" style="font-size:20px;font-family:var(--font-display);">{{ student.name }}</div>
+    <div class="kpi-foot">{{ student.department }} · {{ student.year_of_study }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Assigned Room</div>
+    <div class="kpi-value">
+      {% if active_allocation %}{{ active_allocation.room_number }}{% else %}—{% endif %}
+    </div>
+    <div class="kpi-foot">
+      {% if active_allocation %}
+        {{ active_allocation.hostel_name }} · Floor {{ active_allocation.floor }}
+      {% else %}
+        No active room assigned
+      {% endif %}
+    </div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Monthly Rent</div>
+    <div class="kpi-value">
+      {% if active_allocation %}
+        {{ app_settings.currency_symbol }}{{ active_allocation.monthly_rent | money }}
+      {% else %}
+        —
+      {% endif %}
+    </div>
+    <div class="kpi-foot">Active term: {{ app_settings.active_fee_period }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Complaints Logged</div>
+    <div class="kpi-value">{{ complaints | length }}</div>
+    <div class="kpi-foot">Emergency contact: {{ student.emergency_contact }}</div>
+  </div>
+</section>
+
+<div class="split-2">
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>My Profile &amp; Roommates</h2>
+        <p class="panel-subtitle">Details maintained by the Hostel Administration</p>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <tbody>
+          <tr><th>Roll Number</th><td class="mono">{{ student.roll_number }}</td></tr>
+          <tr><th>Email</th><td>{{ student.email or '—' }}</td></tr>
+          <tr><th>Phone</th><td class="num">{{ student.phone or '—' }}</td></tr>
+          <tr><th>Guardian</th><td>{{ student.guardian_name or '—' }}</td></tr>
+          <tr><th>Emergency Contact</th><td class="num">{{ student.emergency_contact }}</td></tr>
+          <tr>
+            <th>Roommates</th>
+            <td>
+              {% if roommates | length > 0 %}
+                {% for rm in roommates %}
+                  <div>{{ rm.name }} <span class="meta-line mono">({{ rm.roll_number }} · {{ rm.department }})</span></div>
+                {% endfor %}
+              {% else %}
+                <span class="meta-line">None assigned</span>
+              {% endif %}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Lodge Maintenance Complaint</h2>
+        <p class="panel-subtitle">Submit Electrical, Plumbing, or Wi-Fi repair requests</p>
+      </div>
+    </div>
+    {% if app_settings.student_can_lodge_complaints == '1' %}
+      <form method="post" action="{{ url_for('student_portal') }}" class="form-stack">
+        <input type="hidden" name="action" value="lodge_complaint" />
+        <div class="field">
+          <label for="sp-cat">Category</label>
+          <select id="sp-cat" name="category" required>
+            <option value="Electrical">Electrical</option>
+            <option value="Plumbing">Plumbing</option>
+            <option value="Wi-Fi">Wi-Fi</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sp-desc">Issue Description</label>
+          <textarea id="sp-desc" name="description" rows="3" placeholder="Describe the issue in your room or floor..." required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Submit Complaint</button>
+      </form>
+    {% else %}
+      <div class="empty-state">Online complaint submission is currently turned off by the Hostel Administrator.</div>
+    {% endif %}
+  </section>
+</div>
+
+<div class="split-2">
+  {% if app_settings.student_show_fee_ledger == '1' %}
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h3>My Fee Ledger</h3>
+        <p class="panel-subtitle">Hostel fee history and pending dues</p>
+      </div>
+    </div>
+    {% if fees %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Period</th>
+              <th class="text-right">Amount</th>
+              <th>Payment Date</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for f in fees %}
+              <tr>
+                <td>{{ f.fee_period }}</td>
+                <td class="text-right num">{{ app_settings.currency_symbol }}{{ f.amount | money }}</td>
+                <td class="num">{{ f.payment_date or '—' }}</td>
+                <td>
+                  {% if f.status == 'Paid' %}
+                    <span class="status-label status-ok">Paid</span>
+                  {% else %}
+                    <span class="status-label status-warn">Due</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">No fee records found.</div>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h3>My Maintenance Tickets</h3>
+        <p class="panel-subtitle">Track resolution status of your complaints</p>
+      </div>
+    </div>
+    {% if complaints %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Description</th>
+              <th>Date</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in complaints %}
+              <tr>
+                <td>{{ c.category }}</td>
+                <td>{{ c.description }}</td>
+                <td class="num">{{ c.date_lodged }}</td>
+                <td>
+                  {% if c.status == 'Resolved' %}
+                    <span class="status-label status-ok">Resolved</span>
+                  {% else %}
+                    <span class="status-label status-warn">Open</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">You have not lodged any complaints yet.</div>
+    {% endif %}
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-header">
+    <div>
+      <h3>Change Portal Password</h3>
+      <p class="panel-subtitle">Update your student login password</p>
+    </div>
+  </div>
+  <form method="post" action="{{ url_for('student_portal') }}" class="form-grid-2" style="align-items:end;">
+    <input type="hidden" name="action" value="change_password" />
+    <div class="field">
+      <label for="sp-cur-pw">Current Password</label>
+      <input id="sp-cur-pw" name="current_password" type="password" required />
+    </div>
+    <div class="field">
+      <label for="sp-new-pw">New Password</label>
+      <input id="sp-new-pw" name="new_password" type="password" minlength="6" required />
+    </div>
+    <div class="field">
+      <label for="sp-conf-pw">Confirm New Password</label>
+      <input id="sp-conf-pw" name="confirm_password" type="password" minlength="6" required />
+    </div>
+    <div>
+      <button type="submit" class="btn btn-secondary">Update Password</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

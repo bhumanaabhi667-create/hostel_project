@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% block title %}{{ student.name }} · Student Record · {{ app_settings.system_name }}{% endblock %}
+{% block page_title %}Student Record: {{ student.name }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{{ url_for('students') }}" class="btn btn-secondary btn-sm">Back to Students</a>
+{% endblock %}
+
+{% block content %}
+<div class="split-2">
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Personal &amp; Academic Details</h2>
+        <p class="panel-subtitle">Complete profile stored in database</p>
+      </div>
+      <span class="status-label status-neutral mono">{{ student.roll_number }}</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <tbody>
+          <tr><th>Student ID</th><td class="num">#{{ student.student_id }}</td></tr>
+          <tr><th>Full Name</th><td><strong>{{ student.name }}</strong></td></tr>
+          <tr><th>Gender</th><td>{{ student.gender }}</td></tr>
+          <tr><th>Department</th><td>{{ student.department }}</td></tr>
+          <tr><th>Year of Study</th><td>{{ student.year_of_study }}</td></tr>
+          <tr><th>Student Gmail (Login ID)</th><td><strong>{{ student.email or '—' }}</strong></td></tr>
+          <tr><th>Phone</th><td class="num">{{ student.phone or '—' }}</td></tr>
+          <tr><th>Guardian Name</th><td>{{ student.guardian_name or '—' }}</td></tr>
+          <tr><th>Emergency Contact</th><td class="num"><strong>{{ student.emergency_contact }}</strong></td></tr>
+          <tr><th>Home Address</th><td>{{ student.home_address or '—' }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Admin Control: Student Portal Login</h2>
+        <p class="panel-subtitle">Manage credentials and login permissions for {{ student.email }}</p>
+      </div>
+      {% if student.login_enabled %}
+        <span class="status-label status-ok">Login Active</span>
+      {% else %}
+        <span class="status-label status-bad">Login Suspended</span>
+      {% endif %}
+    </div>
+    <div class="form-stack">
+      <div class="table-wrap">
+        <table>
+          <tbody>
+            <tr><th>Portal Login Gmail</th><td><strong>{{ student.email }}</strong></td></tr>
+            <tr><th>Roll Number</th><td class="mono">{{ student.roll_number }}</td></tr>
+            <tr><th>Password Status</th><td>{% if student.password_hash %}Configured (hashed){% else %}Not issued yet{% endif %}</td></tr>
+            <tr><th>Last Portal Login</th><td class="num">{{ student.last_login or 'Never logged in' }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <form method="post" action="{{ url_for('student_detail', student_id=student.student_id) }}">
+        <input type="hidden" name="action" value="toggle_login" />
+        <button type="submit" class="btn btn-secondary">
+          {% if student.login_enabled %}Suspend Student Portal Access{% else %}Enable Student Portal Access{% endif %}
+        </button>
+      </form>
+
+      <form method="post" action="{{ url_for('student_detail', student_id=student.student_id) }}" class="form-stack" style="padding-top:10px;border-top:1px solid var(--border-hairline);">
+        <input type="hidden" name="action" value="set_password" />
+        <div class="field">
+          <label for="detail-new-pw">Issue or Reset Portal Password</label>
+          <input id="detail-new-pw" name="new_password" type="password" minlength="4" placeholder="Enter password (min 4 chars)" required />
+        </div>
+        <div>
+          <button type="submit" class="btn btn-primary">Save Password &amp; Activate Login</button>
+        </div>
+      </form>
+    </div>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-header">
+    <div>
+      <h3>Room Allocation History</h3>
+      <p class="panel-subtitle">Active and past hostel room assignments</p>
+    </div>
+    <a href="{{ url_for('allocations') }}" class="btn btn-secondary btn-sm">Manage Allocations</a>
+  </div>
+  {% if allocations %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Hostel</th>
+            <th>Room</th>
+            <th class="text-right">Floor</th>
+            <th class="text-right">Monthly Rent</th>
+            <th>Start Date</th>
+            <th>End Date</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in allocations %}
+            <tr>
+              <td><strong>{{ a.hostel_name }}</strong> ({{ a.gender_type }})</td>
+              <td class="num">{{ a.room_number }}</td>
+              <td class="text-right num">{{ a.floor }}</td>
+              <td class="text-right num">{{ app_settings.currency_symbol }}{{ a.monthly_rent | money }}</td>
+              <td class="num">{{ a.start_date }}</td>
+              <td class="num">{{ a.end_date or '—' }}</td>
+              <td>
+                {% if a.end_date %}
+                  <span class="status-label status-neutral">Vacated</span>
+                {% else %}
+                  <span class="status-label status-ok">Active</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">This student has no room allocations yet.</div>
+  {% endif %}
+</section>
+
+<div class="split-2">
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h3>Fee Ledger</h3>
+        <p class="panel-subtitle">Hostel fee payments and pending dues</p>
+      </div>
+      <a href="{{ url_for('fees') }}" class="btn btn-secondary btn-sm">Manage Fees</a>
+    </div>
+    {% if fees %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Period</th>
+              <th class="text-right">Amount</th>
+              <th>Payment Date</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for f in fees %}
+              <tr>
+                <td>{{ f.fee_period }}</td>
+                <td class="text-right num">{{ app_settings.currency_symbol }}{{ f.amount | money }}</td>
+                <td class="num">{{ f.payment_date or '—' }}</td>
+                <td>
+                  {% if f.status == 'Paid' %}
+                    <span class="status-label status-ok">Paid</span>
+                  {% else %}
+                    <span class="status-label status-warn">Due</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">No fee records for this student.</div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h3>Lodged Complaints</h3>
+        <p class="panel-subtitle">Maintenance requests from this student</p>
+      </div>
+      <a href="{{ url_for('complaints') }}" class="btn btn-secondary btn-sm">Manage Complaints</a>
+    </div>
+    {% if complaints %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Description</th>
+              <th>Date</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in complaints %}
+              <tr>
+                <td>{{ c.category }}</td>
+                <td>{{ c.description }}</td>
+                <td class="num">{{ c.date_lodged }}</td>
+                <td>
+                  {% if c.status == 'Resolved' %}
+                    <span class="status-label status-ok">Resolved</span>
+                  {% else %}
+                    <span class="status-label status-warn">Open</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">No complaints lodged by this student.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

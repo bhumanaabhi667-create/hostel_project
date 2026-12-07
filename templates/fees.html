@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}Fee Payments · {{ app_settings.system_name }}{% endblock %}
+{% block page_title %}Hostel Fee Payments{% endblock %}
+
+{% block content %}
+<div class="split-form-list">
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Record Fee Entry</h2>
+        <p class="panel-subtitle">Create a Paid or Due invoice for a student</p>
+      </div>
+    </div>
+    {% if students %}
+      <form method="post" action="{{ url_for('fees') }}" class="form-stack">
+        <input type="hidden" name="action" value="create" />
+        <div class="field">
+          <label for="fee-student">Student</label>
+          <select id="fee-student" name="student_id" required>
+            {% for s in students %}
+              <option value="{{ s.student_id }}">{{ s.name }} ({{ s.roll_number }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="fee-amount">Amount ({{ app_settings.currency_symbol }})</label>
+            <input id="fee-amount" name="amount" type="number" step="0.01" min="0.01" value="{{ app_settings.default_monthly_rent }}" required />
+          </div>
+          <div class="field">
+            <label for="fee-period">Fee Period</label>
+            <input id="fee-period" name="fee_period" type="text" value="{{ app_settings.active_fee_period }}" required />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="fee-status">Status</label>
+            <select id="fee-status" name="status" required>
+              <option value="Due">Due</option>
+              <option value="Paid">Paid</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fee-date">Payment Date</label>
+            <input id="fee-date" name="payment_date" type="date" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Save Fee Record</button>
+      </form>
+    {% else %}
+      <div class="empty-state">Add students before recording fees.</div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Fee Ledger</h2>
+        <p class="panel-subtitle">
+          Paid: <strong class="num">{{ app_settings.currency_symbol }}{{ total_paid | money }}</strong> ·
+          Due: <strong class="num">{{ app_settings.currency_symbol }}{{ total_due | money }}</strong>
+        </p>
+      </div>
+      <form method="get" action="{{ url_for('fees') }}" class="filter-bar">
+        <select name="fee_period" onchange="this.form.submit()" aria-label="Filter by fee period" style="padding:6px 10px;border:1px solid var(--border-strong);border-radius:6px;">
+          <option value="">All Periods</option>
+          {% for p in periods %}
+            <option value="{{ p }}" {% if period_filter == p %}selected{% endif %}>{{ p }}</option>
+          {% endfor %}
+        </select>
+        <div class="segmented" role="group" aria-label="Fee Status Filter">
+          <a href="{{ url_for('fees', status='All', fee_period=period_filter) }}" class="{% if status_filter == 'All' %}active{% endif %}">All</a>
+          <a href="{{ url_for('fees', status='Paid', fee_period=period_filter) }}" class="{% if status_filter == 'Paid' %}active{% endif %}">Paid</a>
+          <a href="{{ url_for('fees', status='Due', fee_period=period_filter) }}" class="{% if status_filter == 'Due' %}active{% endif %}">Due</a>
+        </div>
+      </form>
+    </div>
+
+    {% if fees %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Student</th>
+              <th>Period</th>
+              <th class="text-right">Amount</th>
+              <th>Payment Date</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for f in fees %}
+              <tr>
+                <td class="num">#{{ f.fee_id }}</td>
+                <td>
+                  <a href="{{ url_for('student_detail', student_id=f.student_id) }}"><strong>{{ f.student_name }}</strong></a>
+                  <div class="meta-line mono">{{ f.roll_number }}</div>
+                </td>
+                <td>{{ f.fee_period }}</td>
+                <td class="text-right num">{{ app_settings.currency_symbol }}{{ f.amount | money }}</td>
+                <td class="num">{{ f.payment_date or '—' }}</td>
+                <td>
+                  {% if f.status == 'Paid' %}
+                    <span class="status-label status-ok">Paid</span>
+                  {% else %}
+                    <span class="status-label status-warn">Due</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="actions-cell">
+                    <form method="post" action="{{ url_for('fees') }}">
+                      <input type="hidden" name="action" value="toggle_status" />
+                      <input type="hidden" name="fee_id" value="{{ f.fee_id }}" />
+                      <button type="submit" class="btn btn-secondary btn-sm">
+                        {% if f.status == 'Due' %}Mark as Paid{% else %}Mark as Due{% endif %}
+                      </button>
+                    </form>
+                    <details class="inline-details">
+                      <summary class="btn btn-secondary btn-sm">Edit</summary>
+                      <div class="inline-edit-box">
+                        <form method="post" action="{{ url_for('fees') }}" class="form-stack">
+                          <input type="hidden" name="action" value="update" />
+                          <input type="hidden" name="fee_id" value="{{ f.fee_id }}" />
+                          <div class="field">
+                            <label>Student</label>
+                            <select name="student_id" required>
+                              {% for s in students %}
+                                <option value="{{ s.student_id }}" {% if s.student_id == f.student_id %}selected{% endif %}>{{ s.name }}</option>
+                              {% endfor %}
+                            </select>
+                          </div>
+                          <div class="form-grid-2">
+                            <div class="field">
+                              <label>Amount</label>
+                              <input name="amount" type="number" step="0.01" min="0.01" value="{{ f.amount }}" required />
+                            </div>
+                            <div class="field">
+                              <label>Period</label>
+                              <input name="fee_period" type="text" value="{{ f.fee_period }}" required />
+                            </div>
+                          </div>
+                          <div class="form-grid-2">
+                            <div class="field">
+                              <label>Status</label>
+                              <select name="status" required>
+                                <option value="Due" {% if f.status == 'Due' %}selected{% endif %}>Due</option>
+                                <option value="Paid" {% if f.status == 'Paid' %}selected{% endif %}>Paid</option>
+                              </select>
+                            </div>
+                            <div class="field">
+                              <label>Payment Date</label>
+                              <input name="payment_date" type="date" value="{{ f.payment_date or '' }}" />
+                            </div>
+                          </div>
+                          <button type="submit" class="btn btn-primary btn-sm">Save Fee</button>
+                        </form>
+                      </div>
+                    </details>
+                    <form method="post" action="{{ url_for('fees') }}" data-confirm="Delete fee record #{{ f.fee_id }}?">
+                      <input type="hidden" name="action" value="delete" />
+                      <input type="hidden" name="fee_id" value="{{ f.fee_id }}" />
+                      <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">No fee records match the selected filters.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

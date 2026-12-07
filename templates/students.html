@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+{% block title %}Students &amp; Logins · {{ app_settings.system_name }}{% endblock %}
+{% block page_title %}Students &amp; Portal Login Controls{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{{ url_for('student_login') }}" class="btn btn-secondary btn-sm">Open Student Login Page</a>
+{% endblock %}
+
+{% block content %}
+<section class="panel" aria-labelledby="portal-controls-heading">
+  <div class="panel-header">
+    <div>
+      <h2 id="portal-controls-heading">Global Student Login Page Controls</h2>
+      <p class="panel-subtitle">Administer global access, login page notice banner, and student portal permissions</p>
+    </div>
+    {% if app_settings.student_portal_enabled == '1' %}
+      <span class="status-label status-ok">Student Login Enabled</span>
+    {% else %}
+      <span class="status-label status-bad">Student Login Locked</span>
+    {% endif %}
+  </div>
+  <form method="post" action="{{ url_for('students') }}" class="form-stack">
+    <input type="hidden" name="action" value="update_portal_controls" />
+    <div class="field">
+      <label for="portal-notice">Notice Shown on Student Login Page</label>
+      <input id="portal-notice" name="student_login_notice" type="text" value="{{ app_settings.student_login_notice }}" required />
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:20px;align-items:center;">
+      <label class="checkbox-row">
+        <input type="checkbox" name="student_portal_enabled" value="1" {% if app_settings.student_portal_enabled == '1' %}checked{% endif %} />
+        <span>Allow Student Login Portal</span>
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" name="student_self_register_enabled" value="1" {% if app_settings.student_self_register_enabled == '1' %}checked{% endif %} />
+        <span>Allow New Student Account Creation</span>
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" name="student_can_lodge_complaints" value="1" {% if app_settings.student_can_lodge_complaints == '1' %}checked{% endif %} />
+        <span>Students Can Lodge Complaints</span>
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" name="student_show_fee_ledger" value="1" {% if app_settings.student_show_fee_ledger == '1' %}checked{% endif %} />
+        <span>Show Fee Ledger in Student Portal</span>
+      </label>
+    </div>
+    <div>
+      <button type="submit" class="btn btn-primary btn-sm">Save Student Login Controls</button>
+    </div>
+  </form>
+</section>
+
+<details class="panel">
+  <summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;list-style:none;">
+    <div>
+      <h2 style="font-size:16px;font-weight:700;">Register New Student</h2>
+      <p class="panel-subtitle">Click to expand and add student details plus optional portal password</p>
+    </div>
+    <span class="btn btn-primary btn-sm">+ Add Student</span>
+  </summary>
+  <form method="post" action="{{ url_for('students') }}" class="form-stack" style="margin-top:18px;padding-top:18px;border-top:1px solid var(--border-hairline);">
+    <input type="hidden" name="action" value="create" />
+    <div class="form-grid-2">
+      <div class="field">
+        <label for="st-roll">Roll Number</label>
+        <input id="st-roll" name="roll_number" type="text" placeholder="e.g. CS2026-042" required />
+      </div>
+      <div class="field">
+        <label for="st-name">Full Name</label>
+        <input id="st-name" name="name" type="text" placeholder="Full name" required />
+      </div>
+    </div>
+    <div class="form-grid-2">
+      <div class="field">
+        <label for="st-gender">Gender</label>
+        <select id="st-gender" name="gender" required>
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="st-dept">Department</label>
+        <input id="st-dept" name="department" type="text" placeholder="Computer Science" required />
+      </div>
+    </div>
+    <div class="form-grid-2">
+      <div class="field">
+        <label for="st-year">Year of Study</label>
+        <input id="st-year" name="year_of_study" type="text" value="1st Year" />
+      </div>
+      <div class="field">
+        <label for="st-email">Student Gmail (Portal Login ID)</label>
+        <input id="st-email" name="email" type="email" placeholder="student@gmail.com" required />
+      </div>
+    </div>
+    <div class="form-grid-2">
+      <div class="field">
+        <label for="st-phone">Student Phone</label>
+        <input id="st-phone" name="phone" type="text" placeholder="+1-555-0100" />
+      </div>
+      <div class="field">
+        <label for="st-emergency">Emergency Contact</label>
+        <input id="st-emergency" name="emergency_contact" type="text" placeholder="+1-555-0199" required />
+      </div>
+    </div>
+    <div class="form-grid-2">
+      <div class="field">
+        <label for="st-guardian">Guardian Name</label>
+        <input id="st-guardian" name="guardian_name" type="text" placeholder="Parent / Guardian" />
+      </div>
+      <div class="field">
+        <label for="st-address">Home Address</label>
+        <input id="st-address" name="home_address" type="text" placeholder="Street, City, State" />
+      </div>
+    </div>
+    <div class="form-grid-2" style="align-items:end;">
+      <div class="field">
+        <label for="st-password">Initial Portal Password (Optional)</label>
+        <input id="st-password" name="portal_password" type="password" placeholder="Min 4 characters" />
+      </div>
+      <label class="checkbox-row" style="padding-bottom:8px;">
+        <input type="checkbox" name="login_enabled" value="1" checked />
+        <span>Enable Student Portal Login</span>
+      </label>
+    </div>
+    <div>
+      <button type="submit" class="btn btn-primary">Save New Student</button>
+    </div>
+  </form>
+</details>
+
+<section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Student Directory &amp; Login Accounts</h2>
+        <p class="panel-subtitle">Inspect details, set portal passwords, or enable/suspend logins</p>
+      </div>
+    </div>
+
+    <form method="get" action="{{ url_for('students') }}" class="filter-bar" style="margin-bottom:16px;">
+      <div style="display:flex;gap:8px;flex:1;min-width:220px;">
+        <input type="search" name="q" value="{{ q }}" placeholder="Search name, Gmail, roll number, or department..." aria-label="Search students" style="flex:1;padding:8px 12px;border:1px solid var(--border-strong);border-radius:6px;" />
+        <button type="submit" class="btn btn-secondary btn-sm">Search</button>
+      </div>
+      <div class="segmented" role="group" aria-label="Login Status Filter">
+        <a href="{{ url_for('students', q=q, login_status='all') }}" class="{% if login_filter == 'all' %}active{% endif %}">All</a>
+        <a href="{{ url_for('students', q=q, login_status='enabled') }}" class="{% if login_filter == 'enabled' %}active{% endif %}">Enabled</a>
+        <a href="{{ url_for('students', q=q, login_status='disabled') }}" class="{% if login_filter == 'disabled' %}active{% endif %}">Disabled</a>
+        <a href="{{ url_for('students', q=q, login_status='no_password') }}" class="{% if login_filter == 'no_password' %}active{% endif %}">Needs Password</a>
+      </div>
+    </form>
+
+    {% if students %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Department &amp; Room</th>
+              <th>Portal Login Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in students %}
+              <tr>
+                <td>
+                  <a href="{{ url_for('student_detail', student_id=s.student_id) }}"><strong>{{ s.name }}</strong></a>
+                  <div class="meta-line">{{ s.email }}</div>
+                  <div class="meta-line mono">{{ s.roll_number }} · {{ s.gender }} · Emergency: {{ s.emergency_contact }}</div>
+                </td>
+                <td>
+                  <div>{{ s.department }}</div>
+                  <div class="meta-line">
+                    {% if s.room_number %}
+                      {{ s.hostel_name }} · Room {{ s.room_number }}
+                    {% else %}
+                      Unallocated
+                    {% endif %}
+                    {% if s.due_count > 0 %}
+                      · <span style="color:var(--warning);font-weight:600;">{{ s.due_count }} Due Fee</span>
+                    {% endif %}
+                  </div>
+                </td>
+                <td>
+                  {% if s.login_enabled %}
+                    <span class="status-label status-ok">Login Active</span>
+                  {% else %}
+                    <span class="status-label status-bad">Login Suspended</span>
+                  {% endif %}
+                  <div class="meta-line" style="margin-top:4px;">
+                    {% if s.password_hash %}Password set{% else %}No password set{% endif %}
+                  </div>
+                </td>
+                <td>
+                  <div class="actions-cell">
+                    <a href="{{ url_for('student_detail', student_id=s.student_id) }}" class="btn btn-secondary btn-sm">Details</a>
+                    <form method="post" action="{{ url_for('students') }}">
+                      <input type="hidden" name="action" value="toggle_login" />
+                      <input type="hidden" name="student_id" value="{{ s.student_id }}" />
+                      <button type="submit" class="btn btn-secondary btn-sm">
+                        {% if s.login_enabled %}Disable Login{% else %}Enable Login{% endif %}
+                      </button>
+                    </form>
+                    <details class="inline-details">
+                      <summary class="btn btn-secondary btn-sm">Set Password</summary>
+                      <div class="inline-edit-box">
+                        <form method="post" action="{{ url_for('students') }}" class="form-stack">
+                          <input type="hidden" name="action" value="set_password" />
+                          <input type="hidden" name="student_id" value="{{ s.student_id }}" />
+                          <div class="field">
+                            <label>New Portal Password for {{ s.email }}</label>
+                            <input name="new_password" type="password" minlength="4" placeholder="Enter new password" required />
+                          </div>
+                          <button type="submit" class="btn btn-primary btn-sm">Save Password &amp; Enable</button>
+                        </form>
+                      </div>
+                    </details>
+                    <details class="inline-details">
+                      <summary class="btn btn-secondary btn-sm">Edit</summary>
+                      <div class="inline-edit-box">
+                        <form method="post" action="{{ url_for('students') }}" class="form-stack">
+                          <input type="hidden" name="action" value="update" />
+                          <input type="hidden" name="student_id" value="{{ s.student_id }}" />
+                          <div class="form-grid-2">
+                            <div class="field">
+                              <label>Roll Number</label>
+                              <input name="roll_number" type="text" value="{{ s.roll_number }}" required />
+                            </div>
+                            <div class="field">
+                              <label>Name</label>
+                              <input name="name" type="text" value="{{ s.name }}" required />
+                            </div>
+                          </div>
+                          <div class="form-grid-2">
+                            <div class="field">
+                              <label>Gender</label>
+                              <select name="gender" required>
+                                <option value="Male" {% if s.gender == 'Male' %}selected{% endif %}>Male</option>
+                                <option value="Female" {% if s.gender == 'Female' %}selected{% endif %}>Female</option>
+                              </select>
+                            </div>
+                            <div class="field">
+                              <label>Department</label>
+                              <input name="department" type="text" value="{{ s.department }}" required />
+                            </div>
+                          </div>
+                          <div class="form-grid-2">
+                            <div class="field">
+                              <label>Student Gmail</label>
+                              <input name="email" type="email" value="{{ s.email }}" required />
+                            </div>
+                            <div class="field">
+                              <label>Phone</label>
+                              <input name="phone" type="text" value="{{ s.phone }}" />
+                            </div>
+                          </div>
+                          <div class="form-grid-2">
+                            <div class="field">
+                              <label>Year</label>
+                              <input name="year_of_study" type="text" value="{{ s.year_of_study }}" />
+                            </div>
+                            <div class="field">
+                              <label>Emergency Contact</label>
+                              <input name="emergency_contact" type="text" value="{{ s.emergency_contact }}" required />
+                            </div>
+                          </div>
+                          <div class="field">
+                            <label>Guardian Name</label>
+                            <input name="guardian_name" type="text" value="{{ s.guardian_name }}" />
+                          </div>
+                          <div class="field">
+                            <label>Home Address</label>
+                            <input name="home_address" type="text" value="{{ s.home_address }}" />
+                          </div>
+                          <button type="submit" class="btn btn-primary btn-sm">Update Student</button>
+                        </form>
+                      </div>
+                    </details>
+                    <form method="post" action="{{ url_for('students') }}" data-confirm="Delete student '{{ s.name }}' ({{ s.roll_number }}) and all related allocations, fees, and complaints?">
+                      <input type="hidden" name="action" value="delete" />
+                      <input type="hidden" name="student_id" value="{{ s.student_id }}" />
+                      <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">No student records match your search or filter.</div>
+    {% endif %}
+  </section>
+{% endblock %}

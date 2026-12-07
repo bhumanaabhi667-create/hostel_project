@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Student Login · {{ app_settings.system_name }}{% endblock %}
+
+{% block body %}
+<div class="auth-shell">
+  <header class="auth-topbar">
+    <a href="{{ url_for('student_login') }}" class="auth-brand">{{ app_settings.system_name }}</a>
+    <nav class="auth-nav" aria-label="Portal Switcher">
+      <a href="{{ url_for('student_login') }}" class="active-link">Student Login</a>
+      <a href="{{ url_for('admin_login') }}">Admin Login</a>
+    </nav>
+    <div>
+      <a href="{{ url_for('admin_login') }}" class="btn btn-secondary btn-sm">Admin Console</a>
+    </div>
+  </header>
+
+  <main class="auth-main">
+    <section class="auth-intro">
+      <h1>Student Residence Portal</h1>
+      <p>{{ app_settings.student_login_notice }}</p>
+      <ul class="auth-checklist">
+        <li><span class="check-mark">✓</span><span>Sign in using your personal Gmail address and password</span></li>
+        <li><span class="check-mark">✓</span><span>New resident? Create your student account directly with your new Gmail</span></li>
+        <li><span class="check-mark">✓</span><span>View your room allocation, fee ledger, and maintenance complaints</span></li>
+      </ul>
+    </section>
+
+    <section class="panel" aria-labelledby="student-auth-heading">
+      {% set flashes = get_flashed_messages(true) %}
+      {% if flashes %}
+        <div class="flash-stack" style="margin-bottom:16px;" role="status">
+          {% for item in flashes %}
+            <div class="flash flash-{{ item[0] }}">
+              <span>{{ item[1] }}</span>
+              <button type="button" class="flash-close" data-dismiss-flash aria-label="Dismiss notice">×</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <div class="panel-header" style="margin-bottom:14px;">
+        <div>
+          <h2 id="student-auth-heading">Student Account</h2>
+          <p class="panel-subtitle">{{ app_settings.university_name }} · {{ app_settings.active_fee_period }}</p>
+        </div>
+        {% if portal_enabled %}
+          <span class="status-label status-ok">Portal Open</span>
+        {% else %}
+          <span class="status-label status-bad">Portal Disabled</span>
+        {% endif %}
+      </div>
+
+      <div class="segmented" role="navigation" aria-label="Student Account Mode" style="width:100%;display:flex;margin-bottom:18px;">
+        <a href="{{ url_for('student_login', email=prefill_email) }}" class="active" style="flex:1;text-align:center;">Sign In</a>
+        <a href="{{ url_for('student_register', email=prefill_email) }}" style="flex:1;text-align:center;">Create New Account</a>
+      </div>
+
+      {% if not portal_enabled %}
+        <div class="flash flash-error" style="margin-bottom:16px;">
+          <span>Student portal login has been temporarily locked by the Hostel Administrator.</span>
+        </div>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('student_login') }}" class="form-stack">
+        <div class="field">
+          <label for="student-email">Gmail Address</label>
+          <input id="student-email" name="email" type="email" value="{{ prefill_email or '' }}" placeholder="yourname@gmail.com" required autocomplete="email" {% if not portal_enabled %}disabled{% endif %} />
+        </div>
+        <div class="field">
+          <label for="student-password">Password</label>
+          <input id="student-password" name="password" type="password" required autocomplete="current-password" {% if not portal_enabled %}disabled{% endif %} />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;" {% if not portal_enabled %}disabled{% endif %}>Sign In to Student Portal</button>
+      </form>
+      <p class="meta-line" style="margin:14px 0 0;">
+        Using a new Gmail? <a href="{{ url_for('student_register', email=prefill_email) }}">Create a new student account</a>.
+      </p>
+    </section>
+  </main>
+</div>
+{% endblock %}

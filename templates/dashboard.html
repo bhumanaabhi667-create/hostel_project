@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · {{ app_settings.system_name }}{% endblock %}
+{% block page_title %}Overview Dashboard{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{{ url_for('allocations') }}" class="btn btn-primary btn-sm">Allocate Room</a>
+{% endblock %}
+
+{% block content %}
+<section class="kpi-grid" aria-label="Hostel Metrics">
+  <div class="kpi-card">
+    <div class="kpi-label">Hostel Blocks</div>
+    <div class="kpi-value">{{ metrics.total_hostels }}</div>
+    <div class="kpi-foot">{{ metrics.total_rooms }} total rooms configured</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Available Beds</div>
+    <div class="kpi-value">{{ metrics.available_beds }}</div>
+    <div class="kpi-foot">{{ metrics.occupied_beds }} / {{ metrics.total_capacity }} beds occupied · {{ metrics.available_rooms }} rooms open</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Registered Students</div>
+    <div class="kpi-value">{{ metrics.total_students }}</div>
+    <div class="kpi-foot">Active fee period: {{ app_settings.active_fee_period }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Due Fees &amp; Complaints</div>
+    <div class="kpi-value">{{ app_settings.currency_symbol }}{{ metrics.due_fees_amount | money }}</div>
+    <div class="kpi-foot">{{ metrics.due_fees_count }} due fees · {{ metrics.open_complaints }} open complaints</div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-header">
+    <div>
+      <h2>Quick Actions</h2>
+      <p class="panel-subtitle">Jump directly to common hostel workflows</p>
+    </div>
+  </div>
+  <div class="quick-links">
+    <a href="{{ url_for('students') }}" class="btn btn-secondary">Add Student / Manage Logins</a>
+    <a href="{{ url_for('allocations') }}" class="btn btn-secondary">Allocate Student to Room</a>
+    <a href="{{ url_for('fees') }}" class="btn btn-secondary">Record Fee Payment</a>
+    <a href="{{ url_for('complaints') }}" class="btn btn-secondary">Lodge Maintenance Complaint</a>
+    <a href="{{ url_for('rooms') }}" class="btn btn-secondary">Check Room Availability</a>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-header">
+    <div>
+      <h2>Hostel Occupancy Breakdown</h2>
+      <p class="panel-subtitle">Live bed capacity and occupancy across hostel blocks</p>
+    </div>
+    <a href="{{ url_for('hostels') }}" class="btn btn-secondary btn-sm">Manage Hostels</a>
+  </div>
+  {% if hostel_summary %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Hostel Name</th>
+            <th>Gender Type</th>
+            <th class="text-right">Rooms</th>
+            <th class="text-right">Occupied / Capacity</th>
+            <th>Availability</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in hostel_summary %}
+            {% set avail = (h.bed_capacity or 0) - (h.occupied_beds or 0) %}
+            <tr>
+              <td><strong>{{ h.hostel_name }}</strong></td>
+              <td>{{ h.gender_type }}</td>
+              <td class="text-right num">{{ h.room_count }}</td>
+              <td class="text-right num">{{ h.occupied_beds or 0 }} / {{ h.bed_capacity or 0 }}</td>
+              <td>
+                {% if (h.bed_capacity or 0) == 0 %}
+                  <span class="status-label status-neutral">No Rooms</span>
+                {% elif avail == 1 %}
+                  <span class="status-label status-ok">1 Bed Available</span>
+                {% elif avail > 1 %}
+                  <span class="status-label status-ok">{{ avail }} Beds Available</span>
+                {% else %}
+                  <span class="status-label status-bad">Full</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">No hostel blocks created yet.</div>
+  {% endif %}
+</section>
+
+<div class="split-2">
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h3>Outstanding Due Fees</h3>
+        <p class="panel-subtitle">Latest unpaid student fee invoices</p>
+      </div>
+      <a href="{{ url_for('fees', status='Due') }}" class="btn btn-secondary btn-sm">View All Fees</a>
+    </div>
+    {% if recent_due_fees %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Period</th>
+              <th class="text-right">Amount</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for f in recent_due_fees %}
+              <tr>
+                <td>
+                  <strong>{{ f.student_name }}</strong>
+                  <div class="meta-line mono">{{ f.roll_number }}</div>
+                </td>
+                <td>{{ f.fee_period }}</td>
+                <td class="text-right num">{{ app_settings.currency_symbol }}{{ f.amount | money }}</td>
+                <td>
+                  <form method="post" action="{{ url_for('fees') }}">
+                    <input type="hidden" name="action" value="toggle_status" />
+                    <input type="hidden" name="fee_id" value="{{ f.fee_id }}" />
+                    <button type="submit" class="btn btn-secondary btn-sm">Mark Paid</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">All recorded fees are paid.</div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h3>Open Maintenance Complaints</h3>
+        <p class="panel-subtitle">Active Electrical, Plumbing, and Wi-Fi issues</p>
+      </div>
+      <a href="{{ url_for('complaints', status='Open') }}" class="btn btn-secondary btn-sm">View All</a>
+    </div>
+    {% if recent_open_complaints %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Category</th>
+              <th>Date</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in recent_open_complaints %}
+              <tr>
+                <td>
+                  <strong>{{ c.student_name }}</strong>
+                  <div class="meta-line">{{ c.description }}</div>
+                </td>
+                <td><span class="status-label status-warn">{{ c.category }}</span></td>
+                <td class="num">{{ c.date_lodged }}</td>
+                <td>
+                  <form method="post" action="{{ url_for('complaints') }}">
+                    <input type="hidden" name="action" value="toggle_status" />
+                    <input type="hidden" name="complaint_id" value="{{ c.complaint_id }}" />
+                    <button type="submit" class="btn btn-secondary btn-sm">Resolve</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">No open maintenance complaints.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}{{ app_settings.system_name }}{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@500;600;700&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  {% block body %}
+  <div class="app-shell">
+    <aside class="sidebar" id="app-sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-brand">
+        <div class="sidebar-brand-title">{{ app_settings.system_name }}</div>
+        <div class="sidebar-brand-sub">{{ app_settings.university_name }} · {{ app_settings.active_fee_period }}</div>
+      </div>
+      <nav class="sidebar-nav">
+        {% if '/student/portal' in current_path and current_student_id %}
+          <div class="nav-section-label">Student Portal</div>
+          <a href="{{ url_for('student_portal') }}" class="nav-link active">My Residence</a>
+          <a href="{{ url_for('admin_login') }}" class="nav-link">Admin Login Page</a>
+        {% elif current_admin %}
+          <div class="nav-section-label">Administration</div>
+          <a href="{{ url_for('dashboard') }}" class="nav-link {% if current_path == '/' %}active{% endif %}">Dashboard</a>
+          <a href="{{ url_for('hostels') }}" class="nav-link {% if current_path == '/hostels' %}active{% endif %}">Hostels</a>
+          <a href="{{ url_for('rooms') }}" class="nav-link {% if current_path == '/rooms' %}active{% endif %}">Rooms</a>
+          <a href="{{ url_for('students') }}" class="nav-link {% if current_path == '/students' or '/students/' in current_path %}active{% endif %}">Students &amp; Logins</a>
+          <a href="{{ url_for('allocations') }}" class="nav-link {% if current_path == '/allocations' %}active{% endif %}">Allocations</a>
+          <a href="{{ url_for('fees') }}" class="nav-link {% if current_path == '/fees' %}active{% endif %}">Fee Payments</a>
+          <a href="{{ url_for('complaints') }}" class="nav-link {% if current_path == '/complaints' %}active{% endif %}">Complaints</a>
+          <a href="{{ url_for('settings') }}" class="nav-link {% if current_path == '/settings' %}active{% endif %}">Settings</a>
+          <div class="nav-section-label">Portals</div>
+          <a href="{{ url_for('student_login') }}" class="nav-link">Student Login Page</a>
+        {% elif current_student_id %}
+          <div class="nav-section-label">Student Portal</div>
+          <a href="{{ url_for('student_portal') }}" class="nav-link active">My Residence</a>
+          <a href="{{ url_for('admin_login') }}" class="nav-link">Admin Login Page</a>
+        {% endif %}
+      </nav>
+      <div class="sidebar-footer">
+        {% if '/student/portal' in current_path and current_student_id %}
+          <div>
+            <div class="meta-line">Signed in as Student</div>
+            <div class="sidebar-user-name">{{ current_student_name }}</div>
+          </div>
+          <form method="post" action="{{ url_for('student_logout') }}">
+            <button type="submit" class="btn btn-secondary btn-sm" style="width:100%;">Sign Out</button>
+          </form>
+        {% elif current_admin %}
+          <div>
+            <div class="meta-line">Signed in as Admin</div>
+            <div class="sidebar-user-name">{{ current_admin_name or current_admin }}</div>
+          </div>
+          <form method="post" action="{{ url_for('admin_logout') }}">
+            <button type="submit" class="btn btn-secondary btn-sm" style="width:100%;">Sign Out</button>
+          </form>
+        {% elif current_student_id %}
+          <div>
+            <div class="meta-line">Signed in as Student</div>
+            <div class="sidebar-user-name">{{ current_student_name }}</div>
+          </div>
+          <form method="post" action="{{ url_for('student_logout') }}">
+            <button type="submit" class="btn btn-secondary btn-sm" style="width:100%;">Sign Out</button>
+          </form>
+        {% endif %}
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="mobile-menu-btn" class="mobile-menu-btn" aria-expanded="false" aria-controls="app-sidebar">Menu</button>
+          <h1 class="topbar-title">{% block page_title %}Dashboard{% endblock %}</h1>
+        </div>
+        <div class="topbar-actions">
+          {% block topbar_actions %}{% endblock %}
+        </div>
+      </header>
+
+      <main class="content-wrap">
+        {% set flashes = get_flashed_messages(true) %}
+        {% if flashes %}
+          <div class="flash-stack" role="status" aria-live="polite">
+            {% for item in flashes %}
+              <div class="flash flash-{{ item[0] }}">
+                <span>{{ item[1] }}</span>
+                <button type="button" class="flash-close" data-dismiss-flash aria-label="Dismiss notice">×</button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  {% endblock %}
+
+  <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-dialog-title">
+    <h3 id="confirm-dialog-title" style="font-size:16px;margin-bottom:8px;">Confirm Action</h3>
+    <p id="confirm-dialog-message" style="margin:0;color:var(--text-secondary);font-size:14px;">Are you sure?</p>
+    <div class="dialog-actions">
+      <button type="button" id="confirm-dialog-cancel" class="btn btn-secondary btn-sm">Cancel</button>
+      <button type="button" id="confirm-dialog-submit" class="btn btn-danger btn-sm">Confirm</button>
+    </div>
+  </dialog>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

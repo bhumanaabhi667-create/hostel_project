@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Hostels · {{ app_settings.system_name }}{% endblock %}
+{% block page_title %}Hostel Blocks{% endblock %}
+
+{% block topbar_actions %}
+  <a href="{{ url_for('rooms') }}" class="btn btn-secondary btn-sm">Manage Rooms</a>
+{% endblock %}
+
+{% block content %}
+<div class="split-form-list">
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Add Hostel Block</h2>
+        <p class="panel-subtitle">Create a Boys or Girls residence hall</p>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('hostels') }}" class="form-stack">
+      <input type="hidden" name="action" value="create" />
+      <div class="field">
+        <label for="hostel-name">Hostel Name</label>
+        <input id="hostel-name" name="hostel_name" type="text" placeholder="e.g. Birchwood South Hall" required />
+      </div>
+      <div class="field">
+        <label for="gender-type">Gender Type</label>
+        <select id="gender-type" name="gender_type" required>
+          <option value="Boys">Boys</option>
+          <option value="Girls">Girls</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary">Add Hostel</button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Configured Hostels</h2>
+        <p class="panel-subtitle">Edit block names, gender rules, or remove unused blocks</p>
+      </div>
+    </div>
+    {% if hostels %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Hostel Name</th>
+              <th>Gender Type</th>
+              <th class="text-right">Rooms</th>
+              <th class="text-right">Occupancy</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for h in hostels %}
+              <tr>
+                <td class="num">#{{ h.hostel_id }}</td>
+                <td><strong>{{ h.hostel_name }}</strong></td>
+                <td>{{ h.gender_type }}</td>
+                <td class="text-right num">{{ h.room_count }}</td>
+                <td class="text-right num">{{ h.occupied_beds or 0 }} / {{ h.total_capacity or 0 }}</td>
+                <td>
+                  <div class="actions-cell">
+                    <details class="inline-details">
+                      <summary class="btn btn-secondary btn-sm">Edit</summary>
+                      <div class="inline-edit-box">
+                        <form method="post" action="{{ url_for('hostels') }}" class="form-stack">
+                          <input type="hidden" name="action" value="update" />
+                          <input type="hidden" name="hostel_id" value="{{ h.hostel_id }}" />
+                          <div class="field">
+                            <label>Hostel Name</label>
+                            <input name="hostel_name" type="text" value="{{ h.hostel_name }}" required />
+                          </div>
+                          <div class="field">
+                            <label>Gender Type</label>
+                            <select name="gender_type" required>
+                              <option value="Boys" {% if h.gender_type == 'Boys' %}selected{% endif %}>Boys</option>
+                              <option value="Girls" {% if h.gender_type == 'Girls' %}selected{% endif %}>Girls</option>
+                            </select>
+                          </div>
+                          <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+                        </form>
+                      </div>
+                    </details>
+                    <form method="post" action="{{ url_for('hostels') }}" data-confirm="Delete hostel '{{ h.hostel_name }}'? All rooms and allocations inside this block will also be deleted.">
+                      <input type="hidden" name="action" value="delete" />
+                      <input type="hidden" name="hostel_id" value="{{ h.hostel_id }}" />
+                      <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">No hostels found. Add your first hostel block using the form.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

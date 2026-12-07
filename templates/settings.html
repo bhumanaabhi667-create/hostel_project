@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Settings · {{ app_settings.system_name }}{% endblock %}
+{% block page_title %}Application Settings{% endblock %}
+
+{% block content %}
+<div class="split-2">
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>System &amp; Student Portal Settings</h2>
+        <p class="panel-subtitle">Persisted directly in the database and applied across all pages</p>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('settings') }}" class="form-stack">
+      <input type="hidden" name="action" value="save_settings" />
+      <div class="field">
+        <label for="set-sys-name">System Title</label>
+        <input id="set-sys-name" name="system_name" type="text" value="{{ app_settings.system_name }}" required />
+      </div>
+      <div class="field">
+        <label for="set-uni-name">University Name</label>
+        <input id="set-uni-name" name="university_name" type="text" value="{{ app_settings.university_name }}" required />
+      </div>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="set-period">Active Fee Period</label>
+          <input id="set-period" name="active_fee_period" type="text" value="{{ app_settings.active_fee_period }}" required />
+        </div>
+        <div class="field">
+          <label for="set-rent">Default Monthly Rent</label>
+          <input id="set-rent" name="default_monthly_rent" type="number" step="0.01" min="0" value="{{ app_settings.default_monthly_rent }}" required />
+        </div>
+      </div>
+      <div class="field">
+        <label for="set-currency">Currency Symbol</label>
+        <input id="set-currency" name="currency_symbol" type="text" maxlength="6" value="{{ app_settings.currency_symbol }}" required />
+      </div>
+      <div class="field">
+        <label for="set-notice">Student Login Page Notice</label>
+        <textarea id="set-notice" name="student_login_notice" rows="2" required>{{ app_settings.student_login_notice }}</textarea>
+      </div>
+      <label class="checkbox-row">
+        <input type="checkbox" name="student_portal_enabled" value="1" {% if app_settings.student_portal_enabled == '1' %}checked{% endif %} />
+        <span>Enable Student Login Portal</span>
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" name="student_self_register_enabled" value="1" {% if app_settings.student_self_register_enabled == '1' %}checked{% endif %} />
+        <span>Allow New Student Account Creation</span>
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" name="student_can_lodge_complaints" value="1" {% if app_settings.student_can_lodge_complaints == '1' %}checked{% endif %} />
+        <span>Allow Students to Lodge Complaints</span>
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" name="student_show_fee_ledger" value="1" {% if app_settings.student_show_fee_ledger == '1' %}checked{% endif %} />
+        <span>Display Fee Ledger in Student Portal</span>
+      </label>
+      <div>
+        <button type="submit" class="btn btn-primary">Save Settings</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Database Connection Diagnostics</h2>
+        <p class="panel-subtitle">Verify live database connectivity and inspect active configuration</p>
+      </div>
+    </div>
+    <div class="form-stack">
+      <div class="table-wrap">
+        <table>
+          <tbody>
+            <tr><th>Database Host</th><td class="mono">{{ db_config.host }}</td></tr>
+            <tr><th>Database Port</th><td class="mono">{{ db_config.port }}</td></tr>
+            <tr><th>Database Name</th><td class="mono">{{ db_config.database }}</td></tr>
+            <tr><th>Configured User</th><td class="mono">{{ db_config.user }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <form method="post" action="{{ url_for('settings') }}">
+        <input type="hidden" name="action" value="test_connection" />
+        <button type="submit" class="btn btn-secondary">Test Database Connection</button>
+      </form>
+
+      {% if db_test_result %}
+        <div class="flash {% if db_test_result.ok %}flash-success{% else %}flash-error{% endif %}">
+          <div>
+            <strong>{% if db_test_result.ok %}Connection Healthy{% else %}Connection Error{% endif %}</strong>
+            <div style="font-size:13px;margin-top:4px;">
+              {{ db_test_result.engine }} · {{ db_test_result.message }} ({{ db_test_result.checked_at }})
+            </div>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Allocations · {{ app_settings.system_name }}{% endblock %}
+{% block page_title %}Room Allocations{% endblock %}
+
+{% block content %}
+<div class="split-form-list">
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Allocate Room</h2>
+        <p class="panel-subtitle">Enforces capacity and Boys/Girls hostel gender match</p>
+      </div>
+    </div>
+    {% if students and rooms %}
+      <form method="post" action="{{ url_for('allocations') }}" class="form-stack">
+        <input type="hidden" name="action" value="create" />
+        <div class="field">
+          <label for="alloc-student">Student</label>
+          <select id="alloc-student" name="student_id" required>
+            {% for s in students %}
+              <option value="{{ s.student_id }}">{{ s.name }} ({{ s.roll_number }} · {{ s.gender }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="alloc-room">Target Room</label>
+          <select id="alloc-room" name="room_id" required>
+            {% for r in rooms %}
+              <option value="{{ r.room_id }}">
+                {{ r.hostel_name }} ({{ r.gender_type }}) · Room {{ r.room_number }} [{{ r.occupied_count }}/{{ r.capacity }}]
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="alloc-start">Start Date</label>
+            <input id="alloc-start" name="start_date" type="date" value="{{ today_iso }}" required />
+          </div>
+          <div class="field">
+            <label for="alloc-end">End Date (Optional)</label>
+            <input id="alloc-end" name="end_date" type="date" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Assign Room</button>
+      </form>
+    {% else %}
+      <div class="empty-state">Add students and rooms before creating allocations.</div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Allocation Register</h2>
+        <p class="panel-subtitle">Active room assignments and vacated history</p>
+      </div>
+      <div class="segmented" role="group" aria-label="Allocation Status Filter">
+        <a href="{{ url_for('allocations', status='active') }}" class="{% if status_filter == 'active' %}active{% endif %}">Active</a>
+        <a href="{{ url_for('allocations', status='ended') }}" class="{% if status_filter == 'ended' %}active{% endif %}">Vacated</a>
+        <a href="{{ url_for('allocations', status='all') }}" class="{% if status_filter == 'all' %}active{% endif %}">All</a>
+      </div>
+    </div>
+
+    {% if allocations %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Student</th>
+              <th>Hostel &amp; Room</th>
+              <th>Start Date</th>
+              <th>End Date</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in allocations %}
+              <tr>
+                <td class="num">#{{ a.allocation_id }}</td>
+                <td>
+                  <a href="{{ url_for('student_detail', student_id=a.student_id) }}"><strong>{{ a.student_name }}</strong></a>
+                  <div class="meta-line mono">{{ a.roll_number }} · {{ a.student_gender }}</div>
+                </td>
+                <td>
+                  <strong>{{ a.hostel_name }}</strong>
+                  <div class="meta-line">Room {{ a.room_number }} ({{ a.gender_type }})</div>
+                </td>
+                <td class="num">{{ a.start_date }}</td>
+                <td class="num">{{ a.end_date or '—' }}</td>
+                <td>
+                  {% if a.end_date %}
+                    <span class="status-label status-neutral">Vacated</span>
+                  {% else %}
+                    <span class="status-label status-ok">Active</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="actions-cell">
+                    {% if not a.end_date %}
+                      <form method="post" action="{{ url_for('allocations') }}" data-confirm="End active room allocation for {{ a.student_name }}?">
+                        <input type="hidden" name="action" value="vacate" />
+                        <input type="hidden" name="allocation_id" value="{{ a.allocation_id }}" />
+                        <button type="submit" class="btn btn-secondary btn-sm">Vacate</button>
+                      </form>
+                    {% endif %}
+                    <form method="post" action="{{ url_for('allocations') }}" data-confirm="Delete allocation #{{ a.allocation_id }} permanently?">
+                      <input type="hidden" name="action" value="delete" />
+                      <input type="hidden" name="allocation_id" value="{{ a.allocation_id }}" />
+                      <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">No allocations found for this filter.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

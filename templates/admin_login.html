@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Admin Login · {{ app_settings.system_name }}{% endblock %}
+
+{% block body %}
+<div class="auth-shell">
+  <header class="auth-topbar">
+    <a href="{{ url_for('admin_login') }}" class="auth-brand">{{ app_settings.system_name }}</a>
+    <nav class="auth-nav" aria-label="Portal Switcher">
+      <a href="{{ url_for('admin_login') }}" class="active-link">Admin Login</a>
+      <a href="{{ url_for('student_login') }}">Student Login</a>
+    </nav>
+    <div>
+      <a href="{{ url_for('student_login') }}" class="btn btn-secondary btn-sm">Student Portal</a>
+    </div>
+  </header>
+
+  <main class="auth-main">
+    <section class="auth-intro">
+      <h1>Hostel Administration Console</h1>
+      <p>
+        Manage {{ app_settings.university_name }} residence halls, room capacity, student profiles,
+        portal login permissions, fee ledgers, and maintenance complaints from a single database-backed console.
+      </p>
+      <ul class="auth-checklist">
+        <li><span class="check-mark">✓</span><span>Enforces room capacity and Boys/Girls hostel gender rules before saving allocations</span></li>
+        <li><span class="check-mark">✓</span><span>Full administrator control over student portal passwords, login access, and notices</span></li>
+        <li><span class="check-mark">✓</span><span>Live occupancy, due fees, and maintenance ticket tracking</span></li>
+      </ul>
+    </section>
+
+    <section class="panel" aria-labelledby="admin-auth-heading">
+      {% set flashes = get_flashed_messages(true) %}
+      {% if flashes %}
+        <div class="flash-stack" style="margin-bottom:16px;" role="status">
+          {% for item in flashes %}
+            <div class="flash flash-{{ item[0] }}">
+              <span>{{ item[1] }}</span>
+              <button type="button" class="flash-close" data-dismiss-flash aria-label="Dismiss notice">×</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if setup_required %}
+        <div class="panel-header">
+          <div>
+            <h2 id="admin-auth-heading">Create Initial Admin Account</h2>
+            <p class="panel-subtitle">First-run setup: claim the administrator credentials for this hostel system.</p>
+          </div>
+        </div>
+        <form method="post" action="{{ url_for('admin_login') }}" class="form-stack">
+          <input type="hidden" name="action" value="setup" />
+          <div class="field">
+            <label for="setup-full-name">Administrator Name</label>
+            <input id="setup-full-name" name="full_name" type="text" placeholder="Chief Hostel Warden" required />
+          </div>
+          <div class="field">
+            <label for="setup-username">Username</label>
+            <input id="setup-username" name="username" type="text" placeholder="warden" minlength="3" required autocomplete="username" />
+          </div>
+          <div class="field">
+            <label for="setup-password">Password</label>
+            <input id="setup-password" name="password" type="password" minlength="6" required autocomplete="new-password" />
+          </div>
+          <div class="field">
+            <label for="setup-confirm">Confirm Password</label>
+            <input id="setup-confirm" name="confirm_password" type="password" minlength="6" required autocomplete="new-password" />
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Create Admin Account</button>
+        </form>
+      {% else %}
+        <div class="panel-header">
+          <div>
+            <h2 id="admin-auth-heading">Administrator Sign In</h2>
+            <p class="panel-subtitle">Sign in to manage hostels, students, fees, and student portal access.</p>
+          </div>
+        </div>
+        <form method="post" action="{{ url_for('admin_login') }}" class="form-stack">
+          <input type="hidden" name="action" value="login" />
+          <div class="field">
+            <label for="admin-username">Username</label>
+            <input id="admin-username" name="username" type="text" required autocomplete="username" />
+          </div>
+          <div class="field">
+            <label for="admin-password">Password</label>
+            <input id="admin-password" name="password" type="password" required autocomplete="current-password" />
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Sign In to Admin Console</button>
+        </form>
+      {% endif %}
+    </section>
+  </main>
+</div>
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Create Student Account · {{ app_settings.system_name }}{% endblock %}
+
+{% block body %}
+<div class="auth-shell">
+  <header class="auth-topbar">
+    <a href="{{ url_for('student_login') }}" class="auth-brand">{{ app_settings.system_name }}</a>
+    <nav class="auth-nav" aria-label="Portal Switcher">
+      <a href="{{ url_for('student_login') }}" class="active-link">Student Login</a>
+      <a href="{{ url_for('admin_login') }}">Admin Login</a>
+    </nav>
+    <div>
+      <a href="{{ url_for('admin_login') }}" class="btn btn-secondary btn-sm">Admin Console</a>
+    </div>
+  </header>
+
+  <main class="auth-main">
+    <section class="auth-intro">
+      <h1>Create Your Student Account</h1>
+      <p>
+        Register with your personal Gmail address to access {{ app_settings.university_name }} hostel services.
+        Your profile is immediately recorded for Hostel Administration review and room allocation.
+      </p>
+      <ul class="auth-checklist">
+        <li><span class="check-mark">✓</span><span>Use your own personal Gmail address as your login ID</span></li>
+        <li><span class="check-mark">✓</span><span>Existing student accounts remain preserved and unaffected</span></li>
+        <li><span class="check-mark">✓</span><span>Admins can verify your details, allocate a room, and manage access</span></li>
+      </ul>
+    </section>
+
+    <section class="panel" aria-labelledby="student-register-heading">
+      {% set flashes = get_flashed_messages(true) %}
+      {% if flashes %}
+        <div class="flash-stack" style="margin-bottom:16px;" role="status">
+          {% for item in flashes %}
+            <div class="flash flash-{{ item[0] }}">
+              <span>{{ item[1] }}</span>
+              <button type="button" class="flash-close" data-dismiss-flash aria-label="Dismiss notice">×</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <div class="panel-header" style="margin-bottom:14px;">
+        <div>
+          <h2 id="student-register-heading">Student Registration</h2>
+          <p class="panel-subtitle">{{ app_settings.university_name }} · {{ app_settings.active_fee_period }}</p>
+        </div>
+        {% if portal_enabled and self_register_enabled %}
+          <span class="status-label status-ok">Registration Open</span>
+        {% else %}
+          <span class="status-label status-bad">Registration Closed</span>
+        {% endif %}
+      </div>
+
+      <div class="segmented" role="navigation" aria-label="Student Account Mode" style="width:100%;display:flex;margin-bottom:18px;">
+        <a href="{{ url_for('student_login', email=prefill_email) }}" style="flex:1;text-align:center;">Sign In</a>
+        <a href="{{ url_for('student_register', email=prefill_email) }}" class="active" style="flex:1;text-align:center;">Create New Account</a>
+      </div>
+
+      {% if not portal_enabled or not self_register_enabled %}
+        <div class="flash flash-error" style="margin-bottom:16px;">
+          <span>New student account creation is currently disabled by the Hostel Administrator.</span>
+        </div>
+      {% else %}
+        <form method="post" action="{{ url_for('student_register') }}" class="form-stack">
+          <div class="field">
+            <label for="reg-email">Gmail Address</label>
+            <input id="reg-email" name="email" type="email" value="{{ prefill_email or '' }}" placeholder="yourname@gmail.com" required autocomplete="email" />
+          </div>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="reg-name">Full Name</label>
+              <input id="reg-name" name="name" type="text" placeholder="Your full name" required />
+            </div>
+            <div class="field">
+              <label for="reg-roll">Roll Number</label>
+              <input id="reg-roll" name="roll_number" type="text" placeholder="e.g. CS2026-105" required />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="reg-gender">Gender</label>
+              <select id="reg-gender" name="gender" required>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="reg-dept">Department</label>
+              <input id="reg-dept" name="department" type="text" placeholder="e.g. Computer Science" required />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="reg-year">Year of Study</label>
+              <input id="reg-year" name="year_of_study" type="text" value="1st Year" />
+            </div>
+            <div class="field">
+              <label for="reg-emergency">Emergency Contact</label>
+              <input id="reg-emergency" name="emergency_contact" type="text" placeholder="+1-555-0199" required />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="reg-phone">Phone (Optional)</label>
+              <input id="reg-phone" name="phone" type="text" placeholder="+1-555-0100" />
+            </div>
+            <div class="field">
+              <label for="reg-guardian">Guardian Name (Optional)</label>
+              <input id="reg-guardian" name="guardian_name" type="text" placeholder="Parent / Guardian" />
+            </div>
+          </div>
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="reg-password">Create Password</label>
+              <input id="reg-password" name="password" type="password" minlength="6" required autocomplete="new-password" />
+            </div>
+            <div class="field">
+              <label for="reg-confirm">Confirm Password</label>
+              <input id="reg-confirm" name="confirm_password" type="password" minlength="6" required autocomplete="new-password" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Create Account &amp; Sign In</button>
+        </form>
+      {% endif %}
+
+      <p class="meta-line" style="margin:14px 0 0;">
+        Already registered? <a href="{{ url_for('student_login', email=prefill_email) }}">Sign in with your Gmail</a>.
+      </p>
+    </section>
+  </main>
+</div>
+{% endblock %}

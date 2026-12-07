@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Complaints · {{ app_settings.system_name }}{% endblock %}
+{% block page_title %}Complaints &amp; Grievances{% endblock %}
+
+{% block content %}
+<div class="split-form-list">
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Lodge Complaint</h2>
+        <p class="panel-subtitle">Record an Electrical, Plumbing, or Wi-Fi maintenance ticket</p>
+      </div>
+    </div>
+    {% if students %}
+      <form method="post" action="{{ url_for('complaints') }}" class="form-stack">
+        <input type="hidden" name="action" value="create" />
+        <div class="field">
+          <label for="comp-student">Student</label>
+          <select id="comp-student" name="student_id" required>
+            {% for s in students %}
+              <option value="{{ s.student_id }}">{{ s.name }} ({{ s.roll_number }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="comp-category">Category</label>
+            <select id="comp-category" name="category" required>
+              <option value="Electrical">Electrical</option>
+              <option value="Plumbing">Plumbing</option>
+              <option value="Wi-Fi">Wi-Fi</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="comp-date">Date Lodged</label>
+            <input id="comp-date" name="date_lodged" type="date" value="{{ today_iso }}" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="comp-desc">Description</label>
+          <textarea id="comp-desc" name="description" rows="3" placeholder="Describe the issue and room number..." required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Submit Complaint</button>
+      </form>
+    {% else %}
+      <div class="empty-state">Add students before lodging complaints.</div>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-header">
+      <div>
+        <h2>Maintenance Queue</h2>
+        <p class="panel-subtitle">Filter by status or category, and resolve or reopen tickets</p>
+      </div>
+      <form method="get" action="{{ url_for('complaints') }}" class="filter-bar">
+        <select name="category" onchange="this.form.submit()" aria-label="Filter by category" style="padding:6px 10px;border:1px solid var(--border-strong);border-radius:6px;">
+          <option value="All" {% if category_filter == 'All' %}selected{% endif %}>All Categories</option>
+          <option value="Electrical" {% if category_filter == 'Electrical' %}selected{% endif %}>Electrical</option>
+          <option value="Plumbing" {% if category_filter == 'Plumbing' %}selected{% endif %}>Plumbing</option>
+          <option value="Wi-Fi" {% if category_filter == 'Wi-Fi' %}selected{% endif %}>Wi-Fi</option>
+        </select>
+        <div class="segmented" role="group" aria-label="Complaint Status Filter">
+          <a href="{{ url_for('complaints', status='All', category=category_filter) }}" class="{% if status_filter == 'All' %}active{% endif %}">All</a>
+          <a href="{{ url_for('complaints', status='Open', category=category_filter) }}" class="{% if status_filter == 'Open' %}active{% endif %}">Open</a>
+          <a href="{{ url_for('complaints', status='Resolved', category=category_filter) }}" class="{% if status_filter == 'Resolved' %}active{% endif %}">Resolved</a>
+        </div>
+      </form>
+    </div>
+
+    {% if complaints %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Student</th>
+              <th>Category &amp; Issue</th>
+              <th>Date Lodged</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in complaints %}
+              <tr>
+                <td class="num">#{{ c.complaint_id }}</td>
+                <td>
+                  <a href="{{ url_for('student_detail', student_id=c.student_id) }}"><strong>{{ c.student_name }}</strong></a>
+                  <div class="meta-line mono">{{ c.roll_number }}</div>
+                </td>
+                <td>
+                  <div><strong>{{ c.category }}</strong></div>
+                  <div class="meta-line">{{ c.description }}</div>
+                </td>
+                <td class="num">{{ c.date_lodged }}</td>
+                <td>
+                  {% if c.status == 'Resolved' %}
+                    <span class="status-label status-ok">Resolved</span>
+                  {% else %}
+                    <span class="status-label status-warn">Open</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="actions-cell">
+                    <form method="post" action="{{ url_for('complaints') }}">
+                      <input type="hidden" name="action" value="toggle_status" />
+                      <input type="hidden" name="complaint_id" value="{{ c.complaint_id }}" />
+                      <button type="submit" class="btn btn-secondary btn-sm">
+                        {% if c.status == 'Open' %}Resolve{% else %}Reopen{% endif %}
+                      </button>
+                    </form>
+                    <details class="inline-details">
+                      <summary class="btn btn-secondary btn-sm">Edit</summary>
+                      <div class="inline-edit-box">
+                        <form method="post" action="{{ url_for('complaints') }}" class="form-stack">
+                          <input type="hidden" name="action" value="update" />
+                          <input type="hidden" name="complaint_id" value="{{ c.complaint_id }}" />
+                          <div class="field">
+                            <label>Student</label>
+                            <select name="student_id" required>
+                              {% for s in students %}
+                                <option value="{{ s.student_id }}" {% if s.student_id == c.student_id %}selected{% endif %}>{{ s.name }}</option>
+                              {% endfor %}
+                            </select>
+                          </div>
+                          <div class="form-grid-2">
+                            <div class="field">
+                              <label>Category</label>
+                              <select name="category" required>
+                                <option value="Electrical" {% if c.category == 'Electrical' %}selected{% endif %}>Electrical</option>
+                                <option value="Plumbing" {% if c.category == 'Plumbing' %}selected{% endif %}>Plumbing</option>
+                                <option value="Wi-Fi" {% if c.category == 'Wi-Fi' %}selected{% endif %}>Wi-Fi</option>
+                              </select>
+                            </div>
+                            <div class="field">
+                              <label>Status</label>
+                              <select name="status" required>
+                                <option value="Open" {% if c.status == 'Open' %}selected{% endif %}>Open</option>
+                                <option value="Resolved" {% if c.status == 'Resolved' %}selected{% endif %}>Resolved</option>
+                              </select>
+                            </div>
+                          </div>
+                          <div class="field">
+                            <label>Date Lodged</label>
+                            <input name="date_lodged" type="date" value="{{ c.date_lodged }}" required />
+                          </div>
+                          <div class="field">
+                            <label>Description</label>
+                            <textarea name="description" rows="2" required>{{ c.description }}</textarea>
+                          </div>
+                          <button type="submit" class="btn btn-primary btn-sm">Save Complaint</button>
+                        </form>
+                      </div>
+                    </details>
+                    <form method="post" action="{{ url_for('complaints') }}" data-confirm="Delete complaint #{{ c.complaint_id }}?">
+                      <input type="hidden" name="action" value="delete" />
+                      <input type="hidden" name="complaint_id" value="{{ c.complaint_id }}" />
+                      <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">No complaints match your filter criteria.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
